@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FLIPFALL DUELS — one flip turns your whole hand</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  :root {
+    --ember: #ff5a3c; --tide: #2fb9ff; --thorn: #43e08a; --star: #ffc93c;
+    --ink: #fff7ea; --dim: #cdbfa8; --panel: rgba(24,16,34,.82);
+  }
+  body {
+    font-family: "Trebuchet MS", "Segoe UI", Verdana, sans-serif; color: var(--ink);
+    background:
+      radial-gradient(900px 500px at 50% -10%, #5b2a6e 0%, transparent 60%),
+      radial-gradient(700px 420px at 85% 110%, #173f5e 0%, transparent 55%),
+      linear-gradient(180deg, #1b1029 0%, #120a1e 55%, #0b0614 100%);
+    min-height: 100vh; overflow-x: hidden;
+  }
+  #table { max-width: 1280px; margin: 0 auto; padding: 10px 18px 14px; position: relative; }
+  /* ---------- header ---------- */
+  #hud-top { display: flex; align-items: center; gap: 14px; }
+  #game-title { font-size: 30px; letter-spacing: 2px; font-weight: 900;
+    background: linear-gradient(90deg, var(--ember), var(--star), var(--tide));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    text-shadow: none; white-space: nowrap; }
+  #game-tagline { font-size: 14px; color: var(--dim); font-style: italic; }
+  #ladder { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+  .rung { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+    background: #2c1e42; border: 2px solid #57406e; font-size: 15px; }
+  .rung.done { background: #7a4a12; border-color: var(--star); }
+  .rung.now { background: #8c2436; border-color: var(--ember); box-shadow: 0 0 14px #ff5a3c88; }
+  .hud-btn { background: #2c1e42; color: var(--ink); border: 2px solid #57406e; border-radius: 10px;
+    padding: 7px 12px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .hud-btn:hover { border-color: var(--star); }
+  /* ---------- combatants ---------- */
+  .fighter { display: flex; align-items: center; gap: 16px; background: var(--panel);
+    border: 2px solid #4a3468; border-radius: 16px; padding: 10px 16px; margin-top: 10px; }
+  .portrait { font-size: 44px; width: 64px; height: 64px; display: grid; place-items: center;
+    border-radius: 14px; background: radial-gradient(circle at 35% 30%, #4a2c66, #211332);
+    border: 2px solid #6a4a92; flex: none; }
+  .fighter .who { min-width: 210px; }
+  .fighter .name { font-size: 23px; font-weight: 900; letter-spacing: .5px; }
+  .fighter .role { font-size: 13px; color: var(--dim); }
+  .hpbar { flex: 1; height: 26px; background: #0d0716; border: 2px solid #57406e;
+    border-radius: 13px; overflow: hidden; position: relative; }
+  .hpfill { height: 100%; border-radius: 11px; transition: width .55s cubic-bezier(.2,.9,.3,1.2); }
+  #enemy-hpfill { background: linear-gradient(90deg, #c81e3a, var(--ember)); }
+  #player-hpfill { background: linear-gradient(90deg, #1d9e62, var(--thorn)); }
+  .hptext { position: absolute; inset: 0; display: grid; place-items: center;
+    font-weight: 900; font-size: 16px; text-shadow: 0 1px 3px #000; }
+  .badge { flex: none; text-align: center; background: #0d0716; border: 2px solid #57406e;
+    border-radius: 12px; padding: 5px 12px; min-width: 92px; }
+  .badge .big { font-size: 22px; font-weight: 900; }
+  .badge .lbl { font-size: 11px; letter-spacing: 1.5px; color: var(--dim); }
+  #intent { border-color: var(--ember); background: linear-gradient(180deg, #4a1220, #2a0a14);
+    box-shadow: 0 0 16px #ff5a3c55; min-width: 196px; }
+  #intent .big { color: #ffb199; font-size: 20px; }
+  #enemy-hand { display: flex; flex: none; }
+  .card-back { width: 38px; height: 54px; border-radius: 6px; margin-left: -12px;
+    display: grid; place-items: center; font-size: 19px; font-weight: 900;
+    background: repeating-linear-gradient(45deg, #3a2158 0 6px, #2a1844 6px 12px);
+    border: 2px solid #8a63c7; box-shadow: 0 3px 8px #000a; }
+  .card-back:first-child { margin-left: 0; }
+  .shake { animation: shake .45s; }
+  @keyframes shake { 20% { transform: translateX(-7px); } 45% { transform: translateX(6px); }
+    70% { transform: translateX(-4px); } 90% { transform: translateX(2px); } }
+  /* ---------- arena ---------- */
+  #arena { margin-top: 10px; min-height: 112px; border-radius: 16px; position: relative;
+    background:
+      radial-gradient(560px 150px at 50% 50%, rgba(255,201,60,.14), transparent 70%),
+      repeating-linear-gradient(45deg, rgba(255,255,255,.025) 0 14px, transparent 14px 28px),
+      linear-gradient(180deg, #2a1844, #1c1030);
+    border: 2px solid #4a3468; display: flex; align-items: center; padding: 10px 16px; gap: 16px; }
+  #combo-meter { flex: none; width: 218px; text-align: center; }
+  #combo-meter .chain { font-size: 26px; font-weight: 900; color: var(--star);
+    text-shadow: 0 0 14px #ffc93c88; min-height: 32px; }
+  #combo-meter .hint { font-size: 13px; color: var(--dim); line-height: 1.45; }
+  #played-row { flex: 1; display: flex; gap: 10px; justify-content: center; align-items: center; min-height: 112px; }
+  #played-row .empty { color: #8d7aa8; font-size: 16px; font-style: italic; text-align: center; }
+  #log { flex: none; width: 252px; font-size: 13.5px; line-height: 1.5; color: var(--dim);
+    max-height: 112px; overflow: hidden; }
+  #log b { color: var(--ink); }
+  .mini-card { width: 82px; height: 110px; border-radius: 10px; padding: 6px; flex: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    border: 3px solid; font-weight: 900; animation: slam .38s cubic-bezier(.2,1.6,.4,1); }
+  .mini-card .glyph { font-size: 30px; } .mini-card .val { font-size: 24px; }
+  .mini-card .mode { font-size: 10px; letter-spacing: 1.5px; }
+  @keyframes slam { from { transform: translateY(46px) scale(1.5) rotate(-6deg); opacity: 0; } }
+  /* ---------- controls ---------- */
+  #controls { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+  #energy { display: flex; gap: 6px; align-items: center; font-weight: 900; font-size: 16px; }
+  #pips { display: flex; gap: 6px; }
+  body.still * { animation: none !important; transition: none !important; }
+  .pip { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #6a4a92;
+    background: #1c1030; display: grid; place-items: center; font-size: 14px; color: #57406e; }
+  .pip.on { background: radial-gradient(circle at 35% 30%, #ffe9a3, var(--star));
+    color: #5e3d00; border-color: #ffe9a3; box-shadow: 0 0 12px #ffc93c99; }
+  #flip-btn { flex: 1; font: inherit; cursor: pointer; border-radius: 14px; padding: 12px;
+    font-size: 21px; font-weight: 900; letter-spacing: .5px; color: #1c0f00;
+    background: linear-gradient(90deg, var(--ember), var(--star) 55%, var(--tide));
+    border: 3px solid #fff3d6; box-shadow: 0 4px 0 #7a4a12, 0 8px 22px #000a; }
+  #flip-btn:hover { filter: brightness(1.1); }
+  #flip-btn:disabled { filter: grayscale(.8) brightness(.6); cursor: not-allowed; }
+  #flip-btn small { display: block; font-size: 13px; font-weight: 700; letter-spacing: 0; }
+  #end-btn { font: inherit; cursor: pointer; border-radius: 14px; padding: 14px 26px;
+    font-size: 20px; font-weight: 900; color: var(--ink);
+    background: linear-gradient(180deg, #8c2436, #5e1424); border: 3px solid #ff8a70;
+    box-shadow: 0 4px 0 #380a14, 0 8px 22px #000a; }
+  #end-btn:hover { filter: brightness(1.15); }
+  #piles { font-size: 14px; color: var(--dim); font-weight: 700; white-space: nowrap; }
+  /* ---------- hand ---------- */
+  #hand { display: flex; gap: 14px; justify-content: center; margin-top: 14px; min-height: 210px; }
+  .card { width: 168px; height: 210px; border-radius: 16px; padding: 10px 12px; cursor: pointer;
+    position: relative; display: flex; flex-direction: column; border: 4px solid;
+    transition: transform .18s, box-shadow .18s, filter .18s;
+    animation: deal .5s cubic-bezier(.2,1.4,.4,1) backwards; }
+  .card:nth-child(2) { animation-delay: .07s; } .card:nth-child(3) { animation-delay: .14s; }
+  .card:nth-child(4) { animation-delay: .21s; } .card:nth-child(5) { animation-delay: .28s; }
+  .card:nth-child(6) { animation-delay: .35s; }
+  @keyframes deal { from { transform: translateY(90px) rotate(7deg) scale(.7); opacity: 0; } }
+  .card:hover { transform: translateY(-16px) rotate(-1.2deg) scale(1.045); z-index: 3; }
+  .card.unaffordable { filter: grayscale(.75) brightness(.62); cursor: not-allowed; }
+  .card.unaffordable:hover { transform: none; }
+  .card .cost { position: absolute; top: -13px; left: -13px; width: 40px; height: 40px;
+    border-radius: 50%; display: grid; place-items: center; font-size: 21px; font-weight: 900;
+    background: radial-gradient(circle at 35% 30%, #ffe9a3, var(--star)); color: #5e3d00;
+    border: 3px solid #fff3d6; box-shadow: 0 3px 8px #000a; z-index: 2; }
+  .card .key { position: absolute; top: 7px; right: 10px; font-size: 12px; font-weight: 900;
+    background: #0007; border-radius: 6px; padding: 2px 7px; }
+  .card .suitline { display: flex; align-items: center; gap: 7px; font-weight: 900;
+    letter-spacing: 1.5px; font-size: 14px; }
+  .card .glyph { font-size: 30px; line-height: 1; text-shadow: 0 2px 6px #0008; }
+  .card .cname { font-size: 20px; font-weight: 900; line-height: 1.12; margin-top: 5px;
+    text-shadow: 0 2px 4px #0009; }
+  .card .bigval { font-size: 46px; font-weight: 900; text-align: center; line-height: 1.05;
+    text-shadow: 0 3px 0 #0007; }
+  .card .modeline { text-align: center; font-weight: 900; letter-spacing: 2.5px; font-size: 14px; }
+  .card .effect { margin-top: auto; font-size: 13.5px; line-height: 1.35; background: #0008;
+    border-radius: 9px; padding: 6px 8px; min-height: 52px; }
+  .card .otherface { margin-top: 6px; font-size: 12.5px; text-align: center; color: #fff;
+    opacity: .92; font-weight: 700; }
+  .suit-ember { background: linear-gradient(165deg, #7a1d10, #43100a 70%); border-color: var(--ember); }
+  .suit-tide  { background: linear-gradient(165deg, #0d4a73, #082a44 70%); border-color: var(--tide); }
+  .suit-thorn { background: linear-gradient(165deg, #14532e, #0a3019 70%); border-color: var(--thorn); }
+  .suit-star  { background: linear-gradient(165deg, #7a5510, #46300a 70%); border-color: var(--star); }
+  .card.flipped-face { box-shadow: inset 0 0 0 3px #ffffff55, 0 10px 24px #000b; }
+  #hand.flipping .card { animation: handflip .55s cubic-bezier(.3,1.3,.4,1); }
+  @keyframes handflip { 45% { transform: rotateY(88deg) translateY(-24px) scale(1.06); } }
+  /* ---------- overlays ---------- */
+  .overlay { position: fixed; inset: 0; display: none; place-items: center; z-index: 20;
+    background: rgba(8,4,16,.72); backdrop-filter: blur(3px); }
+  .overlay.show { display: grid; }
+  .sheet { max-width: 860px; width: 92vw; text-align: center; background: var(--panel);
+    border: 3px solid #6a4a92; border-radius: 22px; padding: 34px 40px;
+    box-shadow: 0 24px 70px #000d; animation: sheetin .45s cubic-bezier(.2,1.5,.4,1); }
+  @keyframes sheetin { from { transform: translateY(50px) scale(.92); opacity: 0; } }
+  .sheet h1 { font-size: 58px; letter-spacing: 3px; font-weight: 900;
+    background: linear-gradient(90deg, var(--ember), var(--star), var(--tide));
+    -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sheet h2 { font-size: 40px; font-weight: 900; letter-spacing: 1px; }
+  .sheet .sub { font-size: 19px; color: var(--dim); margin: 10px 0 18px; line-height: 1.5; }
+  .sheet .rules { display: flex; gap: 14px; justify-content: center; margin: 16px 0 22px; }
+  .rulebox { flex: 1; background: #0d0716; border: 2px solid #4a3468; border-radius: 14px;
+    padding: 14px; font-size: 15px; line-height: 1.5; }
+  .rulebox .ricon { font-size: 34px; display: block; margin-bottom: 6px; }
+  .big-btn { font: inherit; cursor: pointer; border-radius: 14px; padding: 15px 40px;
+    font-size: 23px; font-weight: 900; color: #1c0f00; border: 3px solid #fff3d6;
+    background: linear-gradient(90deg, var(--ember), var(--star), var(--tide));
+    box-shadow: 0 5px 0 #7a4a12, 0 12px 30px #000a; }
+  .big-btn:hover { filter: brightness(1.12); transform: translateY(-2px); }
+  #draft-row { display: flex; gap: 16px; justify-content: center; margin: 18px 0 8px; }
+  .float-num { position: absolute; font-size: 34px; font-weight: 900; z-index: 15;
+    pointer-events: none; text-shadow: 0 2px 0 #000, 0 0 16px currentColor;
+    animation: floatup 1.05s ease-out forwards; }
+  @keyframes floatup { to { transform: translateY(-74px) scale(1.25); opacity: 0; } }
+  .ember-bit { position: absolute; width: 7px; height: 7px; border-radius: 50%; z-index: 14;
+    pointer-events: none; animation: burst .8s ease-out forwards; }
+  @keyframes burst { to { transform: translate(var(--dx), var(--dy)) scale(.2); opacity: 0; } }
+  #banner { position: absolute; left: 50%; top: 44%; transform: translate(-50%,-50%);
+    font-size: 52px; font-weight: 900; letter-spacing: 2px; z-index: 16; pointer-events: none;
+    color: var(--star); text-shadow: 0 3px 0 #7a4a12, 0 0 34px #ffc93caa; opacity: 0; }
+  #banner.pop { animation: bannerpop 1.25s cubic-bezier(.2,1.5,.4,1); }
+  @keyframes bannerpop { 15% { opacity: 1; transform: translate(-50%,-50%) scale(1.12); }
+    75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%,-62%) scale(1); } }
+  @media (max-width: 900px) {
+    #hand { flex-wrap: wrap; } .card { width: 140px; height: 205px; }
+    #log, #game-tagline { display: none; } .fighter .who { min-width: 130px; }
+  }
+</style>
+</head>
+<body>
+<main id="table">
+  <div id="hud-top">
+    <div id="game-title">🂡 FLIPFALL DUELS</div>
+    <div id="game-tagline">one flip turns your whole hand from swords to shields</div>
+    <div id="ladder" title="Duel ladder"></div>
+    <button class="hud-btn" id="help-btn">? How to play</button>
+    <button class="hud-btn" id="sound-btn">🔊</button>
+  </div>
+
+  <section class="fighter" id="enemy-panel">
+    <div class="portrait" id="enemy-portrait">🦉</div>
+    <div class="who"><div class="name" id="enemy-name">—</div>
+      <div class="role" id="enemy-role">—</div></div>
+    <div class="hpbar"><div class="hpfill" id="enemy-hpfill"></div>
+      <div class="hptext" id="enemy-hptext">—</div></div>
+    <div id="enemy-hand" title="Opponent's hand"></div>
+    <div class="badge"><div class="big" id="enemy-shield">🛡 0</div><div class="lbl">SHIELD</div></div>
+    <div class="badge" id="intent"><div class="big" id="intent-big">—</div>
+      <div class="lbl" id="intent-lbl">NEXT MOVE</div></div>
+  </section>
+
+  <section id="arena">
+    <div id="combo-meter">
+      <div class="chain" id="chain-line"></div>
+      <div class="hint" id="combo-hint">Chain same-suit cards for +2 each.<br>
+        Play costs 1→2→3 for a LADDER: +1 energy, draw 1.</div>
+    </div>
+    <div id="played-row"><div class="empty">Cards you play land here.<br>
+      Strike upright ⚔ — or FLIP the hand and shield 🛡.</div></div>
+    <div id="log"></div>
+    <div id="banner"></div>
+  </section>
+
+  <section class="fighter" id="player-panel">
+    <div class="portrait">🧙</div>
+    <div class="who"><div class="name">You, the Flipcaller</div>
+      <div class="role" id="player-role">Duel 1 of 5 · Turn 1</div></div>
+    <div class="hpbar"><div class="hpfill" id="player-hpfill"></div>
+      <div class="hptext" id="player-hptext">—</div></div>
+    <div class="badge"><div class="big" id="player-shield">🛡 0</div><div class="lbl">YOUR SHIELD</div></div>
+    <div class="badge"><div class="big" id="relics">✦ 0</div><div class="lbl">RELICS</div></div>
+  </section>
+
+  <div id="controls">
+    <div id="energy"><span>⚡</span><span id="pips"></span></div>
+    <button id="flip-btn">⇅ FLIP THE WHOLE HAND<small id="flip-sub">every card swaps sword ⇄ shield · costs 1 ⚡</small></button>
+    <div id="piles">🂠 Deck <span id="deck-count">0</span> · Discard <span id="discard-count">0</span></div>
+    <button id="end-btn">END TURN ▶</button>
+  </div>
+
+  <section id="hand"></section>
+</main>
+
+<div class="overlay" id="title-overlay"><div class="sheet">
+  <h1>🂡 FLIPFALL DUELS</h1>
+  <p class="sub">Every card has two faces: a <b>sword</b> and a <b>shield</b>.<br>
+    One flip turns your <b>whole hand</b> over — timing the flip is the game.</p>
+  <div class="rules">
+    <div class="rulebox"><span class="ricon">⚔️</span><b>Strike upright.</b><br>
+      Ember burns, Tide draws, Thorn poisons, Star refunds energy.</div>
+    <div class="rulebox"><span class="ricon">⇅</span><b>Flip for 1 ⚡.</b><br>
+      The same cards become shields, heals and walls. Read the enemy intent first!</div>
+    <div class="rulebox"><span class="ricon">🔥</span><b>Chain &amp; ladder.</b><br>
+      Same suit in a row: +2 each. Costs 1→2→3: +1 ⚡ and draw a card.</div>
+  </div>
+  <p class="sub">Beat 5 duelists, draft a new card after each win, topple the Mirror King.<br>
+    Keys: <b>1–6</b> play · <b>F</b> flip · <b>Space</b> end turn</p>
+  <button class="big-btn" id="start-btn">▶ START DUEL 1</button>
+</div></div>
+
+<div class="overlay" id="draft-overlay"><div class="sheet">
+  <h2 id="draft-title">🏆 Duel won!</h2>
+  <p class="sub" id="draft-sub">Draft one card into your deck:</p>
+  <div id="draft-row"></div>
+</div></div>
+
+<div class="overlay" id="end-overlay"><div class="sheet">
+  <h2 id="end-title">🏆 CHAMPION OF THE FLIPFALL</h2>
+  <p class="sub" id="end-sub"></p>
+  <div class="rules" id="end-stats"></div>
+  <button class="big-btn" id="again-btn">↻ PLAY AGAIN</button>
+</div></div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
